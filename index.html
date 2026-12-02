@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CampusFix — Campus Issue Reporting &amp; Tracking System</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Responsive Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">CampusFix</span>
+          <span class="brand-subtitle">Campus Issue Reporting &amp; Tracking System</span>
+        </div>
+        <button id="sidebar-close-btn" class="icon-btn sidebar-close-btn" type="button" aria-label="Close navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sidebar-section-label">STUDENT &amp; CAMPUS</div>
+      <nav class="sidebar-nav">
+        <a href="#dashboard" class="nav-link active" data-view="dashboard">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="9" rx="1"/>
+            <rect x="14" y="3" width="7" height="5" rx="1"/>
+            <rect x="14" y="12" width="7" height="9" rx="1"/>
+            <rect x="3" y="16" width="7" height="5" rx="1"/>
+          </svg>
+          <span>Dashboard</span>
+        </a>
+        <a href="#report" class="nav-link" data-view="report">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 8v8M8 12h8"/>
+          </svg>
+          <span>Report an Issue</span>
+        </a>
+        <a href="#my-reports" class="nav-link" data-view="my-reports">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 11l3 3L22 4"/>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+          <span>My Reports</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-section-label">STAFF &amp; INSIGHTS</div>
+      <nav class="sidebar-nav">
+        <a href="#staff" class="nav-link" data-view="staff">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+            <rect x="8" y="2" width="8" height="4" rx="1"/>
+            <path d="M9 14l2 2 4-4"/>
+          </svg>
+          <span>Staff Admin</span>
+          <span class="nav-pill" id="nav-open-badge">0</span>
+        </a>
+        <a href="#analytics" class="nav-link" data-view="analytics">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 20V10M12 20V4M6 20v-6"/>
+          </svg>
+          <span>Analytics</span>
+        </a>
+        <a href="#feedback" class="nav-link" data-view="feedback">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+          </svg>
+          <span>Feedback</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="prototype-card">
+          <div class="prototype-card-title">Local Storage</div>
+          <p class="prototype-card-text">Reports and feedback are saved locally in your browser.</p>
+          <button id="reset-demo-btn" class="btn btn-secondary btn-sm btn-full" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+            </svg>
+            Reset Local Data
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrapper">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menu-toggle-btn" class="icon-btn menu-toggle-btn" type="button" aria-label="Open navigation menu">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <div>
+            <h1 id="topbar-title" class="topbar-title">Dashboard</h1>
+            <p id="topbar-subtitle" class="topbar-subtitle">Make campus problems visible. Make follow-up easier.</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button id="topbar-quick-report" class="btn btn-primary btn-sm" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            <span>Quick Report</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content Views -->
+      <main class="main-content" id="main-content">
+        <!-- 1. LANDING / DASHBOARD VIEW -->
+        <section id="view-dashboard" class="view-section active" aria-labelledby="topbar-title"></section>
+
+        <!-- 2. STUDENT PORTAL (REPORT ISSUE) VIEW -->
+        <section id="view-report" class="view-section" hidden></section>
+
+        <!-- 3. MY REPORTS VIEW -->
+        <section id="view-my-reports" class="view-section" hidden></section>
+
+        <!-- 4. STAFF ADMIN DASHBOARD VIEW -->
+        <section id="view-staff" class="view-section" hidden></section>
+
+        <!-- 5. ANALYTICS VIEW -->
+        <section id="view-analytics" class="view-section" hidden></section>
+
+        <!-- 6. FEEDBACK VIEW -->
+        <section id="view-feedback" class="view-section" hidden></section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Shared Modal Container -->
+  <div id="modal-overlay" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-title" class="modal-title">Details</h2>
+        <button id="modal-close-btn" class="icon-btn" type="button" aria-label="Close modal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Application Scripts (ordered for file:// and HTTP compatibility) -->
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/views/dashboard.js"></script>
+  <script src="js/views/reportForm.js"></script>
+  <script src="js/views/myReports.js"></script>
+  <script src="js/views/staffAdmin.js"></script>
+  <script src="js/views/analytics.js"></script>
+  <script src="js/views/feedback.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
