@@ -3,296 +3,542 @@
 
   const CampusFix = (global.CampusFix = global.CampusFix || {});
 
-  let pendingImageData = null;
-  let lastCreatedReport = null;
+  const STEPS = [
+    { title: 'What’s wrong?', help: 'Pick the closest match. You can add details later.' },
+    { title: 'Where is it?', help: 'The more exact, the faster someone finds it.' },
+    { title: 'Tell us more', help: 'A sentence or two is plenty. A photo helps too.' }
+  ];
 
-  function render() {
-    const container = document.getElementById('view-report');
+  function freshState() {
+    return {
+      step: 1,
+      category: '',
+      building: '',
+      floor: '',
+      room: '',
+      description: '',
+      imageData: null,
+      created: null
+    };
+  }
+
+  let state = freshState();
+  let container = null;
+
+  /* ---------- Render ---------- */
+
+  function render(params) {
+    container = document.getElementById('view-report');
     if (!container) return;
 
-    const { CATEGORIES, BUILDINGS, FLOORS } = CampusFix.Data;
-    const { escapeHtml, formatLocation, formatDateTime, statusBadge } = CampusFix.Utils;
+    if (params && typeof params.category === 'string' && CampusFix.Data.CATEGORIES.includes(params.category)) {
+      state = freshState();
+      state.category = params.category;
+      state.step = 2;
+    }
 
-    const categoryOptions = CATEGORIES.map(
-      (c) => '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + '</option>'
-    ).join('');
-
-    const buildingOptions = BUILDINGS.map(
-      (b) => '<option value="' + escapeHtml(b) + '">' + escapeHtml(b) + '</option>'
-    ).join('');
-
-    const floorOptions = FLOORS.map(
-      (f) => '<option value="' + escapeHtml(f) + '">' + escapeHtml(f) + '</option>'
-    ).join('');
-
-    const confirmationHtml = lastCreatedReport
-      ? '<div class="alert alert-success" role="status" id="report-confirmation-box">' +
-        '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;">' +
-        '<div>' +
-        '<strong style="font-size:1rem;">Report Submitted Successfully</strong>' +
-        '<p style="margin:6px 0 8px;">Your unique Report ID is <span class="code-id">' +
-        escapeHtml(lastCreatedReport.id) +
-        '</span>. Save this ID to track updates anytime.</p>' +
-        '<div style="font-size:0.84rem;">' +
-        '<strong>Category:</strong> ' +
-        escapeHtml(lastCreatedReport.category) +
-        ' &nbsp;|&nbsp; <strong>Location:</strong> ' +
-        escapeHtml(formatLocation(lastCreatedReport)) +
-        ' &nbsp;|&nbsp; <strong>Status:</strong> ' +
-        statusBadge(lastCreatedReport.status) +
-        '<br><span style="opacity:0.85;">Submitted on ' +
-        escapeHtml(formatDateTime(lastCreatedReport.createdAt)) +
-        '</span>' +
-        '</div>' +
-        '</div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-        '<button type="button" class="btn btn-primary btn-sm" id="confirm-track-btn">Track in My Reports</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="confirm-feedback-btn">Rate Experience</button>' +
-        '</div>' +
-        '</div>' +
-        '</div>'
-      : '';
+    if (state.created) {
+      renderConfirmation();
+      return;
+    }
 
     container.innerHTML =
-      confirmationHtml +
-      '<div class="grid-2" style="grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start;">' +
-      '<div class="card">' +
-      '<div class="card-header">' +
-      '<div>' +
-      '<h2 class="card-title">Submit a Campus Issue</h2>' +
-      '<p class="card-subtitle">Share clear location and issue details so campus staff can review and act faster.</p>' +
+      '<div class="page-head">' +
+      '<h1 class="page-title">Report an issue</h1>' +
+      '<p class="page-lead">Three quick steps. No sign-in, no personal details.</p>' +
       '</div>' +
-      '</div>' +
-      '<form id="issue-report-form" novalidate>' +
-      '<div class="form-grid">' +
-      '<div class="form-group">' +
-      '<label class="form-label" for="issue-category">Issue Category <span class="required-star">*</span></label>' +
-      '<select id="issue-category" class="form-control" required>' +
-      '<option value="">Select a category...</option>' +
-      categoryOptions +
-      '</select>' +
-      '<span class="form-error" id="err-category"></span>' +
-      '</div>' +
-      '<div class="form-group">' +
-      '<label class="form-label" for="issue-building">Building <span class="required-star">*</span></label>' +
-      '<select id="issue-building" class="form-control" required>' +
-      '<option value="">Select a building...</option>' +
-      buildingOptions +
-      '</select>' +
-      '<span class="form-error" id="err-building"></span>' +
-      '</div>' +
-      '<div class="form-group">' +
-      '<label class="form-label" for="issue-floor">Floor <span class="required-star">*</span></label>' +
-      '<select id="issue-floor" class="form-control" required>' +
-      '<option value="">Select a floor...</option>' +
-      floorOptions +
-      '</select>' +
-      '<span class="form-error" id="err-floor"></span>' +
-      '</div>' +
-      '<div class="form-group">' +
-      '<label class="form-label" for="issue-room">Room / Area <span class="required-star">*</span></label>' +
-      '<input id="issue-room" type="text" class="form-control" maxlength="60" placeholder="e.g., Room 204, Lab 2, Near Washroom" required>' +
-      '<span class="form-error" id="err-room"></span>' +
-      '</div>' +
-      '<div class="form-group full-width">' +
-      '<label class="form-label" for="issue-description">Issue Description <span class="required-star">*</span></label>' +
-      '<textarea id="issue-description" class="form-control" maxlength="500" placeholder="Describe what is broken or needs attention (at least 10 characters)..." required></textarea>' +
-      '<div style="display:flex;justify-content:space-between;gap:12px;">' +
-      '<span class="form-error" id="err-description"></span>' +
-      '<span class="form-hint" id="desc-char-count">0 / 500</span>' +
-      '</div>' +
-      '</div>' +
-      '<div class="form-group full-width">' +
-      '<label class="form-label" for="issue-photo">Photo Evidence (Optional)</label>' +
-      '<div class="upload-box">' +
-      '<input id="issue-photo" type="file" accept="image/*" style="max-width:100%;">' +
-      '<div class="form-hint" style="margin-top:6px;">Optional: Upload a photo (PNG/JPG, up to 5 MB). Stored locally for preview.</div>' +
-      '<div id="photo-preview-area" class="image-preview-wrap" hidden>' +
-      '<img id="photo-preview-img" class="image-preview" alt="Uploaded issue preview">' +
-      '<button type="button" id="remove-photo-btn" class="btn btn-secondary btn-sm">Remove Photo</button>' +
-      '</div>' +
-      '</div>' +
-      '<span class="form-error" id="err-photo"></span>' +
-      '</div>' +
-      '</div>' +
-      '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">' +
-      '<button type="reset" class="btn btn-secondary" id="reset-form-btn">Clear Form</button>' +
-      '<button type="submit" class="btn btn-primary" id="submit-report-btn">Submit Report</button>' +
+      '<div class="flow-layout">' +
+      '<form class="panel flow" id="flow-form" novalidate>' +
+      '<div class="stepper" aria-hidden="true"><i></i><i></i><i></i></div>' +
+      '<p class="step-count" id="step-count" aria-live="polite"></p>' +
+      '<div class="step-host" id="step-host"></div>' +
+      '<div class="flow-actions">' +
+      '<button type="button" class="btn btn-quiet" id="flow-back">Back</button>' +
+      '<button type="submit" class="btn btn-primary btn-lg" id="flow-next">Continue</button>' +
       '</div>' +
       '</form>' +
-      '</div>' +
-      '<div class="card">' +
-      '<h3 class="card-title">Reporting Guidelines</h3>' +
-      '<p class="card-subtitle">Trust by design: we only collect what staff need to act.</p>' +
-      '<ul style="padding-left:18px;margin:14px 0;color:var(--text-secondary);font-size:0.88rem;display:flex;flex-direction:column;gap:10px;">' +
-      '<li><strong>Be specific with location:</strong> Building, floor, and room help maintenance teams find the issue on the first visit.</li>' +
-      '<li><strong>One issue per report:</strong> Submitting separate reports for unrelated faults keeps status tracking accurate.</li>' +
-      '<li><strong>No personal info required:</strong> Your generated Report ID is enough to follow progress in <em>My Reports</em>.</li>' +
-      '</ul>' +
-      '<div class="alert alert-info" style="margin-bottom:0;font-size:0.83rem;">' +
-      '<strong>Status Stages:</strong><br>' +
-      'Submitted → Under Review → In Progress → Resolved' +
-      '</div>' +
-      '</div>' +
+      '<aside class="panel summary" id="flow-summary" aria-label="Your report so far"></aside>' +
       '</div>';
 
-    bindFormEvents(container);
+    container.querySelector('#flow-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      next();
+    });
+    container.querySelector('#flow-back').addEventListener('click', back);
+
+    renderStep(null);
   }
 
-  function bindFormEvents(container) {
-    const form = container.querySelector('#issue-report-form');
-    const categoryEl = container.querySelector('#issue-category');
-    const buildingEl = container.querySelector('#issue-building');
-    const floorEl = container.querySelector('#issue-floor');
-    const roomEl = container.querySelector('#issue-room');
-    const descEl = container.querySelector('#issue-description');
-    const descCountEl = container.querySelector('#desc-char-count');
-    const photoInput = container.querySelector('#issue-photo');
-    const previewWrap = container.querySelector('#photo-preview-area');
-    const previewImg = container.querySelector('#photo-preview-img');
-    const removePhotoBtn = container.querySelector('#remove-photo-btn');
-    const resetBtn = container.querySelector('#reset-form-btn');
-    const confirmTrackBtn = container.querySelector('#confirm-track-btn');
-    const confirmFeedbackBtn = container.querySelector('#confirm-feedback-btn');
+  function renderStep(direction) {
+    const host = container.querySelector('#step-host');
+    const meta = STEPS[state.step - 1];
 
-    if (confirmTrackBtn && lastCreatedReport) {
-      confirmTrackBtn.addEventListener('click', () => {
-        CampusFix.App.navigate('my-reports', { searchId: lastCreatedReport.id });
-      });
+    container.querySelectorAll('.stepper i').forEach((bar, idx) => {
+      bar.className = idx + 1 < state.step ? 'done' : idx + 1 === state.step ? 'current' : '';
+    });
+    container.querySelector('#step-count').textContent = 'Step ' + state.step + ' of 3';
+
+    const backBtn = container.querySelector('#flow-back');
+    backBtn.hidden = state.step === 1;
+    container.querySelector('#flow-next').textContent = state.step === 3 ? 'Send report' : 'Continue';
+
+    const body = state.step === 1 ? stepWhat() : state.step === 2 ? stepWhere() : stepDetails();
+
+    host.innerHTML =
+      '<div class="step' +
+      (direction ? ' slide-' + direction : '') +
+      '" role="group" aria-labelledby="step-title">' +
+      '<h2 class="step-title" id="step-title" tabindex="-1">' +
+      meta.title +
+      '</h2>' +
+      '<p class="step-help">' +
+      meta.help +
+      '</p>' +
+      body +
+      '</div>';
+
+    bindStep(host);
+    renderSummary();
+
+    if (direction) {
+      host.querySelector('#step-title').focus({ preventScroll: true });
+      const flowTop = container.querySelector('.flow').getBoundingClientRect().top;
+      if (flowTop < 0) window.scrollBy({ top: flowTop - 90, behavior: 'smooth' });
     }
+  }
 
-    if (confirmFeedbackBtn) {
-      confirmFeedbackBtn.addEventListener('click', () => {
-        CampusFix.App.navigate('feedback');
-      });
+  function radioChoice(name, value, checked, inner, extraClass) {
+    const { escapeHtml } = CampusFix.Utils;
+    return (
+      '<label class="choice' +
+      (extraClass ? ' ' + extraClass : '') +
+      '">' +
+      '<input class="visually-hidden" type="radio" name="' +
+      name +
+      '" value="' +
+      escapeHtml(value) +
+      '"' +
+      (checked ? ' checked' : '') +
+      '>' +
+      inner +
+      '</label>'
+    );
+  }
+
+  function stepWhat() {
+    const { escapeHtml, categoryIcon } = CampusFix.Utils;
+    const { CATEGORIES, CATEGORY_META } = CampusFix.Data;
+    return (
+      '<div class="choice-grid choice-grid-cats" role="radiogroup" aria-labelledby="step-title">' +
+      CATEGORIES.map((cat) =>
+        radioChoice(
+          'category',
+          cat,
+          state.category === cat,
+          '<span class="choice-icon">' +
+            categoryIcon(cat, 28) +
+            '</span>' +
+            '<span class="choice-name">' +
+            escapeHtml(cat) +
+            '</span>' +
+            '<span class="choice-hint">' +
+            escapeHtml(CATEGORY_META[cat].hint) +
+            '</span>'
+        )
+      ).join('') +
+      '</div>' +
+      '<p class="field-error" id="err-category"></p>'
+    );
+  }
+
+  function stepWhere() {
+    const { escapeHtml } = CampusFix.Utils;
+    const { BUILDINGS, BUILDING_META, FLOORS, FLOOR_SHORT } = CampusFix.Data;
+    return (
+      '<div class="field">' +
+      '<p class="field-label" id="lbl-building">Building</p>' +
+      '<div class="choice-grid choice-grid-buildings" role="radiogroup" aria-labelledby="lbl-building">' +
+      BUILDINGS.map((b) =>
+        radioChoice(
+          'building',
+          b,
+          state.building === b,
+          '<span class="choice-name">' +
+            escapeHtml(BUILDING_META[b].short) +
+            '</span>' +
+            '<span class="choice-hint">' +
+            escapeHtml(BUILDING_META[b].hint) +
+            '</span>',
+          'choice-compact'
+        )
+      ).join('') +
+      '</div>' +
+      '<p class="field-error" id="err-building"></p>' +
+      '</div>' +
+      '<div class="field">' +
+      '<p class="field-label" id="lbl-floor">Floor</p>' +
+      '<div class="segmented" role="radiogroup" aria-labelledby="lbl-floor">' +
+      FLOORS.map((f) =>
+        radioChoice('floor', f, state.floor === f, '<span>' + escapeHtml(FLOOR_SHORT[f]) + '</span>', 'segment')
+      ).join('') +
+      '</div>' +
+      '<p class="field-error" id="err-floor"></p>' +
+      '</div>' +
+      '<div class="field">' +
+      '<label class="field-label" for="room-input">Room or spot</label>' +
+      '<input id="room-input" class="input" type="text" maxlength="60" autocomplete="off" placeholder="Room 204, or near the main stairs" value="' +
+      escapeHtml(state.room) +
+      '">' +
+      '<p class="field-error" id="err-room"></p>' +
+      '</div>'
+    );
+  }
+
+  function stepDetails() {
+    const { escapeHtml } = CampusFix.Utils;
+    return (
+      '<div class="field">' +
+      '<label class="field-label" for="desc-input">What’s happening?</label>' +
+      '<textarea id="desc-input" class="input textarea" maxlength="500" placeholder="The tap by the first washbasin keeps running and the floor is wet.">' +
+      escapeHtml(state.description) +
+      '</textarea>' +
+      '<div class="field-foot"><p class="field-error" id="err-description"></p><span class="field-count num" id="desc-count">' +
+      state.description.length +
+      ' / 500</span></div>' +
+      '</div>' +
+      '<div class="field">' +
+      '<p class="field-label">Photo <span class="field-optional">optional</span></p>' +
+      '<div id="photo-slot">' +
+      photoSlot() +
+      '</div>' +
+      '<p class="field-error" id="err-photo"></p>' +
+      '</div>'
+    );
+  }
+
+  function photoSlot() {
+    if (state.imageData) {
+      return (
+        '<div class="photo-preview">' +
+        '<img src="' +
+        state.imageData +
+        '" alt="Your photo">' +
+        '<button type="button" class="btn btn-secondary btn-sm" id="photo-remove">Remove photo</button>' +
+        '</div>'
+      );
     }
+    return (
+      '<label class="dropzone" id="dropzone">' +
+      '<input id="photo-input" class="visually-hidden" type="file" accept="image/*">' +
+      '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="14" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8.5 5.5 10 3.5h4l1.5 2"/></svg>' +
+      '<span class="dropzone-title">Add a photo</span>' +
+      '<span class="dropzone-hint">Drop it here or choose a file. PNG or JPG, up to 5 MB.</span>' +
+      '</label>'
+    );
+  }
 
-    descEl.addEventListener('input', () => {
-      descCountEl.textContent = descEl.value.length + ' / 500';
+  /* ---------- Behaviour ---------- */
+
+  function bindStep(host) {
+    host.querySelectorAll('input[type="radio"]').forEach((input) => {
+      input.addEventListener('change', () => {
+        state[input.name] = input.value;
+        clearError(input.name);
+        renderSummary();
+      });
     });
 
-    photoInput.addEventListener('change', async () => {
-      const errPhoto = container.querySelector('#err-photo');
-      errPhoto.textContent = '';
-      const file = photoInput.files && photoInput.files[0];
-      if (!file) {
-        pendingImageData = null;
-        previewWrap.hidden = true;
-        return;
-      }
+    // On step 1 a pointer pick moves straight on; keyboard users press Continue.
+    if (state.step === 1) {
+      host.querySelectorAll('.choice').forEach((label) => {
+        label.addEventListener('click', (event) => {
+          if (event.detail === 0) return;
+          setTimeout(() => {
+            if (state.step === 1 && state.category) next();
+          }, 240);
+        });
+      });
+    }
 
+    const room = host.querySelector('#room-input');
+    if (room) {
+      room.addEventListener('input', () => {
+        state.room = room.value;
+        clearError('room');
+        renderSummary();
+      });
+    }
+
+    const desc = host.querySelector('#desc-input');
+    if (desc) {
+      desc.addEventListener('input', () => {
+        state.description = desc.value;
+        host.querySelector('#desc-count').textContent = desc.value.length + ' / 500';
+        clearError('description');
+        renderSummary();
+      });
+    }
+
+    bindPhoto(host);
+  }
+
+  function bindPhoto(host) {
+    const slot = host.querySelector('#photo-slot');
+    if (!slot) return;
+
+    const removeBtn = slot.querySelector('#photo-remove');
+    if (removeBtn) {
+      removeBtn.addEventListener('click', () => {
+        state.imageData = null;
+        slot.innerHTML = photoSlot();
+        bindPhoto(host);
+        renderSummary();
+        const input = slot.querySelector('#photo-input');
+        if (input) input.focus();
+      });
+      return;
+    }
+
+    const input = slot.querySelector('#photo-input');
+    const zone = slot.querySelector('#dropzone');
+
+    async function take(file) {
+      clearError('photo');
+      if (!file) return;
       try {
-        pendingImageData = await CampusFix.Utils.readAndResizeImage(file, 720);
-        previewImg.src = pendingImageData;
-        previewWrap.hidden = false;
+        state.imageData = await CampusFix.Utils.readAndResizeImage(file, 720);
+        slot.innerHTML = photoSlot();
+        bindPhoto(host);
+        renderSummary();
       } catch (err) {
-        pendingImageData = null;
-        photoInput.value = '';
-        previewWrap.hidden = true;
-        errPhoto.textContent = err.message;
+        setError('photo', err.message);
       }
-    });
+    }
 
-    removePhotoBtn.addEventListener('click', () => {
-      pendingImageData = null;
-      photoInput.value = '';
-      previewImg.removeAttribute('src');
-      previewWrap.hidden = true;
-    });
+    input.addEventListener('change', () => take(input.files && input.files[0]));
 
-    resetBtn.addEventListener('click', () => {
-      pendingImageData = null;
-      previewWrap.hidden = true;
-      descCountEl.textContent = '0 / 500';
-      clearErrors(container);
-    });
-
-    form.addEventListener('submit', (event) => {
+    ['dragenter', 'dragover'].forEach((type) =>
+      zone.addEventListener(type, (event) => {
+        event.preventDefault();
+        zone.classList.add('is-over');
+      })
+    );
+    ['dragleave', 'drop'].forEach((type) =>
+      zone.addEventListener(type, () => zone.classList.remove('is-over'))
+    );
+    zone.addEventListener('drop', (event) => {
       event.preventDefault();
-      clearErrors(container);
+      take(event.dataTransfer && event.dataTransfer.files[0]);
+    });
+  }
 
-      const category = categoryEl.value.trim();
-      const building = buildingEl.value.trim();
-      const floor = floorEl.value.trim();
-      const room = roomEl.value.trim();
-      const description = descEl.value.trim();
+  function validate(step) {
+    let ok = true;
+    if (step === 1 && !state.category) {
+      setError('category', 'Choose a category to continue.');
+      ok = false;
+    }
+    if (step === 2) {
+      if (!state.building) {
+        setError('building', 'Choose the building.');
+        ok = false;
+      }
+      if (!state.floor) {
+        setError('floor', 'Choose the floor.');
+        ok = false;
+      }
+      if (state.room.trim().length < 2) {
+        setError('room', 'Add the room or a nearby landmark.');
+        ok = false;
+      }
+    }
+    if (step === 3 && state.description.trim().length < 10) {
+      setError('description', 'Describe the problem in at least 10 characters.');
+      ok = false;
+    }
+    if (!ok) {
+      const firstError = container.querySelector('.field-error:not(:empty)');
+      const field = firstError && firstError.closest('.field, .step');
+      const focusable = field && field.querySelector('input:checked, input:not([type="radio"]), textarea, input');
+      if (focusable) focusable.focus();
+    }
+    return ok;
+  }
 
-      let valid = true;
-      if (!category) {
-        setFieldError(container, categoryEl, '#err-category', 'Please select an issue category.');
-        valid = false;
-      }
-      if (!building) {
-        setFieldError(container, buildingEl, '#err-building', 'Please select a building.');
-        valid = false;
-      }
-      if (!floor) {
-        setFieldError(container, floorEl, '#err-floor', 'Please select a floor.');
-        valid = false;
-      }
-      if (room.length < 2) {
-        setFieldError(container, roomEl, '#err-room', 'Please enter the room number or specific area.');
-        valid = false;
-      }
-      if (description.length < 10) {
-        setFieldError(
-          container,
-          descEl,
-          '#err-description',
-          'Please describe the issue in at least 10 characters.'
-        );
-        valid = false;
-      }
+  function next() {
+    if (!validate(state.step)) return;
+    if (state.step < 3) {
+      state.step += 1;
+      renderStep('fwd');
+      return;
+    }
+    submit();
+  }
 
-      if (!valid) {
-        CampusFix.Utils.showToast('Please fix the highlighted form fields.', 'error');
-        return;
-      }
+  function back() {
+    if (state.step > 1) {
+      state.step -= 1;
+      renderStep('back');
+    }
+  }
 
-      const result = CampusFix.Storage.createReport({
-        category,
-        building,
-        floor,
-        room,
-        description,
-        imageData: pendingImageData
-      });
+  function goToStep(step) {
+    if (step >= state.step) return;
+    state.step = step;
+    renderStep('back');
+  }
 
-      if (!result.ok) {
-        CampusFix.Utils.showToast(result.error, 'error');
-        return;
-      }
+  function submit() {
+    const result = CampusFix.Storage.createReport({
+      category: state.category,
+      building: state.building,
+      floor: state.floor,
+      room: state.room,
+      description: state.description,
+      imageData: state.imageData
+    });
 
-      lastCreatedReport = result.report;
-      pendingImageData = null;
-      CampusFix.Utils.showToast('Report ' + result.report.id + ' submitted!', 'success');
-      CampusFix.App.refreshBadges();
+    if (!result.ok) {
+      CampusFix.Utils.showToast(result.error, 'error');
+      return;
+    }
+
+    state.created = result.report;
+    CampusFix.App.refreshBadges();
+    renderConfirmation();
+  }
+
+  function setError(name, message) {
+    const el = container.querySelector('#err-' + name);
+    if (el) el.textContent = message;
+    const field = el && el.closest('.field, .step');
+    if (field) field.classList.add('has-error');
+  }
+
+  function clearError(name) {
+    const el = container.querySelector('#err-' + name);
+    if (!el) return;
+    el.textContent = '';
+    const field = el.closest('.field, .step');
+    if (field) field.classList.remove('has-error');
+  }
+
+  /* ---------- Summary ---------- */
+
+  function renderSummary() {
+    const host = container && container.querySelector('#flow-summary');
+    if (!host) return;
+    const { escapeHtml, categoryIcon } = CampusFix.Utils;
+    const { BUILDING_META } = CampusFix.Data;
+
+    const where = [
+      state.building ? BUILDING_META[state.building].short : '',
+      state.floor ? state.floor.replace(' Floor', ' floor') : '',
+      state.room.trim()
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+    const desc = state.description.trim();
+
+    function row(label, value, step, extra) {
+      const filled = Boolean(value);
+      const canEdit = filled && step < state.step;
+      return (
+        '<div class="summary-row' +
+        (filled ? ' is-filled' : '') +
+        '">' +
+        '<dt>' +
+        label +
+        '</dt>' +
+        '<dd>' +
+        (extra || '') +
+        (filled ? escapeHtml(value) : '<span class="summary-empty">Not added yet</span>') +
+        '</dd>' +
+        (canEdit
+          ? '<button type="button" class="summary-edit" data-goto="' + step + '">Change<span class="visually-hidden"> ' + label + '</span></button>'
+          : '') +
+        '</div>'
+      );
+    }
+
+    host.innerHTML =
+      '<h2 class="section-title">Your report</h2>' +
+      '<dl class="summary-list">' +
+      row('Issue', state.category, 1, state.category ? '<span class="summary-icon">' + categoryIcon(state.category, 18) + '</span>' : '') +
+      row('Where', where, 2) +
+      row('Details', desc.length > 140 ? desc.slice(0, 140) + '…' : desc, 3) +
+      '</dl>' +
+      (state.imageData ? '<img class="summary-photo" src="' + state.imageData + '" alt="Attached photo">' : '') +
+      '<p class="summary-note">When you send it, you’ll get a report ID. Use it to follow progress from Submitted to Resolved.</p>';
+
+    host.querySelectorAll('[data-goto]').forEach((btn) => {
+      btn.addEventListener('click', () => goToStep(Number(btn.getAttribute('data-goto'))));
+    });
+  }
+
+  /* ---------- Confirmation ---------- */
+
+  function renderConfirmation() {
+    const { escapeHtml, formatLocation, categoryIcon } = CampusFix.Utils;
+    const report = state.created;
+
+    container.innerHTML =
+      '<div class="confirm panel">' +
+      '<svg class="confirm-mark" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">' +
+      '<circle cx="36" cy="36" r="33" fill="none" stroke-width="2"/>' +
+      '<path d="M23 37.5 32 46l18-20" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '</svg>' +
+      '<h1 class="page-title" tabindex="-1" id="confirm-title">Report sent.</h1>' +
+      '<p class="page-lead">Campus staff will take a look soon. Keep this ID to check on it any time.</p>' +
+      '<div class="confirm-id">' +
+      '<span class="confirm-id-label">Your report ID</span>' +
+      '<span class="confirm-id-value num" id="confirm-id-value">' +
+      escapeHtml(report.id) +
+      '</span>' +
+      '<button type="button" class="btn btn-secondary btn-sm" id="confirm-copy">Copy ID</button>' +
+      '</div>' +
+      '<p class="confirm-recap"><span class="summary-icon">' +
+      categoryIcon(report.category, 18) +
+      '</span>' +
+      escapeHtml(report.category) +
+      ' in ' +
+      escapeHtml(formatLocation(report)) +
+      '</p>' +
+      '<div class="confirm-actions">' +
+      '<button type="button" class="btn btn-primary btn-lg" id="confirm-track">Track this report</button>' +
+      '<button type="button" class="btn btn-secondary btn-lg" id="confirm-again">Report something else</button>' +
+      '</div>' +
+      '<p class="confirm-foot">Was that easy? <a href="#feedback" id="confirm-feedback">Rate the experience</a></p>' +
+      '</div>';
+
+    const title = container.querySelector('#confirm-title');
+    if (title) title.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+
+    container.querySelector('#confirm-copy').addEventListener('click', () => {
+      CampusFix.Utils.copyText(report.id)
+        .then(() => CampusFix.Utils.showToast('Copied ' + report.id + '.', 'success'))
+        .catch(() => CampusFix.Utils.showToast('Copy did not work. Select the ID and copy it by hand.', 'error'));
+    });
+    container.querySelector('#confirm-track').addEventListener('click', () => {
+      CampusFix.App.navigate('my-reports', { searchId: report.id });
+    });
+    container.querySelector('#confirm-again').addEventListener('click', () => {
+      state = freshState();
       render();
     });
-  }
-
-  function clearErrors(container) {
-    container.querySelectorAll('.form-error').forEach((el) => {
-      el.textContent = '';
+    container.querySelector('#confirm-feedback').addEventListener('click', (event) => {
+      event.preventDefault();
+      CampusFix.App.navigate('feedback');
     });
-    container.querySelectorAll('.is-invalid').forEach((el) => {
-      el.classList.remove('is-invalid');
-    });
-  }
-
-  function setFieldError(container, inputEl, errSelector, message) {
-    inputEl.classList.add('is-invalid');
-    const errEl = container.querySelector(errSelector);
-    if (errEl) {
-      errEl.textContent = message;
-    }
   }
 
   CampusFix.Views = CampusFix.Views || {};
   CampusFix.Views.report = {
     render,
     clearConfirmation: function () {
-      lastCreatedReport = null;
+      if (state.created) state = freshState();
     }
   };
 })(window);

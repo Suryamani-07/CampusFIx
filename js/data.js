@@ -27,25 +27,71 @@
 
   const STATUS_META = {
     'Submitted': {
-      badgeClass: 'badge-submitted',
-      color: '#1d4ed8',
+      key: 'submitted',
+      color: 'var(--st-submitted)',
+      student: 'Received. Waiting for staff to look at it.',
       description: 'Issue logged by student and waiting for staff review.'
     },
     'Under Review': {
-      badgeClass: 'badge-under-review',
-      color: '#b45309',
+      key: 'review',
+      color: 'var(--st-review)',
+      student: 'Staff are checking the details and location.',
       description: 'Campus staff are reviewing location and details.'
     },
     'In Progress': {
-      badgeClass: 'badge-in-progress',
-      color: '#0e7490',
+      key: 'progress',
+      color: 'var(--st-progress)',
+      student: 'Someone is working on the fix.',
       description: 'Maintenance work is currently underway.'
     },
     'Resolved': {
-      badgeClass: 'badge-resolved',
-      color: '#047857',
+      key: 'resolved',
+      color: 'var(--st-resolved)',
+      student: 'Fixed and closed.',
       description: 'Issue has been addressed and marked resolved.'
     }
+  };
+
+  // Line icons drawn on a 24px grid, stroke-only so they inherit colour.
+  const CATEGORY_META = {
+    'Electrical': {
+      hint: 'Lights, fans, sockets, projectors',
+      icon: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>'
+    },
+    'Plumbing': {
+      hint: 'Leaks, taps, washrooms, water coolers',
+      icon: '<path d="M12 3.2c3.4 4.1 5.6 7.3 5.6 10.1a5.6 5.6 0 0 1-11.2 0c0-2.8 2.2-6 5.6-10.1z"/><path d="M9.3 14.2a2.8 2.8 0 0 0 2.4 2.6"/>'
+    },
+    'Furniture': {
+      hint: 'Desks, chairs, doors, boards',
+      icon: '<path d="M7 3.5h10v8H7z"/><path d="M5 11.5h14v3H5z"/><path d="M6.5 14.5v6M17.5 14.5v6"/>'
+    },
+    'Cleaning': {
+      hint: 'Spills, bins, dusty or dirty spaces',
+      icon: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="m6.2 6.2 2.1 2.1M15.7 15.7l2.1 2.1M6.2 17.8l2.1-2.1M15.7 8.3l2.1-2.1"/>'
+    },
+    'Other': {
+      hint: 'Anything that does not fit above',
+      icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="8.5" cy="12" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="15.5" cy="12" r=".6"/>'
+    }
+  };
+
+  const BUILDING_META = {
+    'Academic Block A': { short: 'Block A', hint: 'Academic' },
+    'Academic Block B': { short: 'Block B', hint: 'Academic' },
+    'Academic Block C': { short: 'Block C', hint: 'Academic' },
+    'Central Library': { short: 'Library', hint: 'Reading halls & stacks' },
+    'Science & Lab Complex': { short: 'Labs', hint: 'Science & lab complex' },
+    'Student Hostel': { short: 'Hostel', hint: 'Rooms & corridors' },
+    'Cafeteria & Common Area': { short: 'Cafeteria', hint: 'Dining & common area' }
+  };
+
+  const FLOOR_SHORT = {
+    'Ground Floor': 'Ground',
+    '1st Floor': '1st',
+    '2nd Floor': '2nd',
+    '3rd Floor': '3rd',
+    '4th Floor': '4th'
   };
 
   function hoursAgo(hours) {
@@ -249,6 +295,9 @@
     FLOORS,
     STATUSES,
     STATUS_META,
+    CATEGORY_META,
+    BUILDING_META,
+    FLOOR_SHORT,
     SEED_REPORTS,
     SEED_FEEDBACK
   };

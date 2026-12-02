@@ -4,42 +4,28 @@
   const CampusFix = (global.CampusFix = global.CampusFix || {});
 
   const VIEW_CONFIG = {
-    dashboard: {
-      elementId: 'view-dashboard',
-      title: 'Dashboard',
-      subtitle: 'Make campus problems visible. Make follow-up easier.'
-    },
-    report: {
-      elementId: 'view-report',
-      title: 'Student Portal — Report an Issue',
-      subtitle: 'Log a maintenance issue with clear location and category details.'
-    },
-    'my-reports': {
-      elementId: 'view-my-reports',
-      title: 'My Reports',
-      subtitle: 'Track submitted complaints and view status timeline updates.'
-    },
-    staff: {
-      elementId: 'view-staff',
-      title: 'Staff Admin Dashboard',
-      subtitle: 'Review incoming issues, update status, and add staff remarks.'
-    },
-    analytics: {
-      elementId: 'view-analytics',
-      title: 'Campus Issue Analytics',
-      subtitle: 'Spot recurring categories, locations, and status patterns.'
-    },
-    feedback: {
-      elementId: 'view-feedback',
-      title: 'Student Feedback',
-      subtitle: 'Evaluate reporting ease (1–5) and view feedback statistics.'
-    }
+    home: { area: 'student', title: 'CampusFix' },
+    report: { area: 'student', title: 'Report an issue · CampusFix' },
+    'my-reports': { area: 'student', title: 'My reports · CampusFix' },
+    feedback: { area: 'student', title: 'Feedback · CampusFix' },
+    staff: { area: 'staff', title: 'Staff queue · CampusFix' },
+    analytics: { area: 'staff', title: 'Campus insights · CampusFix' }
   };
 
-  let currentView = 'dashboard';
+  // Old links keep working
+  const ALIASES = { dashboard: 'home' };
+
+  let currentView = null;
+
+  function resolveView(name) {
+    const key = ALIASES[name] || name;
+    return VIEW_CONFIG[key] ? key : 'home';
+  }
 
   function navigate(viewName, params) {
-    const target = VIEW_CONFIG[viewName] ? viewName : 'dashboard';
+    const target = resolveView(viewName);
+    const isFirst = currentView === null;
+    const changed = target !== currentView;
     currentView = target;
 
     if (window.location.hash !== '#' + target) {
@@ -50,133 +36,136 @@
       CampusFix.Views.report.clearConfirmation();
     }
 
-    Object.keys(VIEW_CONFIG).forEach((key) => {
-      const section = document.getElementById(VIEW_CONFIG[key].elementId);
-      if (section) {
-        const isActive = key === target;
-        section.hidden = !isActive;
-        section.classList.toggle('active', isActive);
-      }
-    });
-
-    document.querySelectorAll('.nav-link[data-view]').forEach((link) => {
-      const isMatch = link.getAttribute('data-view') === target;
-      link.classList.toggle('active', isMatch);
-      if (isMatch) {
-        link.setAttribute('aria-current', 'page');
-      } else {
-        link.removeAttribute('aria-current');
-      }
-    });
-
     const config = VIEW_CONFIG[target];
-    const titleEl = document.getElementById('topbar-title');
-    const subtitleEl = document.getElementById('topbar-subtitle');
-    if (titleEl) titleEl.textContent = config.title;
-    if (subtitleEl) subtitleEl.textContent = config.subtitle;
+    document.body.setAttribute('data-area', config.area);
+    document.title = config.title;
 
-    const viewRenderer = CampusFix.Views[target];
-    if (viewRenderer && typeof viewRenderer.render === 'function') {
-      viewRenderer.render(params);
+    const staffbar = document.getElementById('staffbar');
+    if (staffbar) staffbar.hidden = config.area !== 'staff';
+
+    document.querySelectorAll('[data-view-section]').forEach((section) => {
+      const isActive = section.getAttribute('data-view-section') === target;
+      section.hidden = !isActive;
+      section.classList.remove('is-entering');
+      if (isActive && changed && !isFirst) {
+        void section.offsetWidth;
+        section.classList.add('is-entering');
+      }
+    });
+
+    document.querySelectorAll('a[data-view]').forEach((link) => {
+      const isMatch = link.getAttribute('data-view') === target && !link.classList.contains('brand');
+      link.classList.toggle('active', isMatch);
+      if (isMatch) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+
+    const staffLink = document.querySelector('[data-staff-link]');
+    if (staffLink) staffLink.classList.toggle('active', config.area === 'staff');
+
+    const renderer = CampusFix.Views[target];
+    if (renderer && typeof renderer.render === 'function') {
+      renderer.render(params);
     }
 
     refreshBadges();
-    closeMobileSidebar();
+
+    if (changed && !isFirst) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      const heading = document.querySelector('#view-' + target + ' .page-title');
+      if (heading) {
+        heading.setAttribute('tabindex', '-1');
+        heading.focus({ preventScroll: true });
+      }
+    }
   }
 
   function refreshBadges() {
     const metrics = CampusFix.Storage.getReportMetrics();
     const badge = document.getElementById('nav-open-badge');
     if (badge) {
-      badge.textContent = String(metrics.open + metrics.inProgress);
+      const waiting = metrics.open + metrics.inProgress;
+      badge.textContent = String(waiting);
+      badge.setAttribute('aria-label', waiting + ' reports waiting');
     }
   }
 
-  function openMobileSidebar() {
-    const sidebar = document.getElementById('sidebar');
-    const backdrop = document.getElementById('sidebar-backdrop');
-    if (sidebar) sidebar.classList.add('open');
-    if (backdrop) backdrop.classList.add('open');
+  function applyThemeLabel() {
+    const btn = document.getElementById('theme-toggle');
+    const theme = document.documentElement.getAttribute('data-theme');
+    if (btn) {
+      btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0f1a15' : '#f5f6f3');
   }
 
-  function closeMobileSidebar() {
-    const sidebar = document.getElementById('sidebar');
-    const backdrop = document.getElementById('sidebar-backdrop');
-    if (sidebar) sidebar.classList.remove('open');
-    if (backdrop) backdrop.classList.remove('open');
+  function toggleTheme() {
+    const root = document.documentElement;
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try {
+      localStorage.setItem('campusfix_theme', next);
+    } catch (err) {
+      /* storage unavailable: theme still applies for this visit */
+    }
+    applyThemeLabel();
   }
 
   function handleResetDemoData() {
     CampusFix.Utils.openModal({
-      title: 'Reset Local Data?',
+      title: 'Reset sample data?',
       bodyHtml:
-        '<p style="margin:0;color:var(--text-secondary);">This will restore the default campus reports and feedback entries in LocalStorage. Any custom reports or status changes made during this session will be replaced.</p>',
+        '<p class="modal-text">This puts the original sample reports and feedback back. Reports and status changes made in this browser will be replaced.</p>',
       footerHtml:
-        '<button type="button" class="btn btn-secondary" id="reset-cancel-btn">Cancel</button>' +
-        '<button type="button" class="btn btn-primary" id="reset-confirm-btn">Restore Default Data</button>'
+        '<button type="button" class="btn btn-secondary" id="reset-cancel-btn">Keep my data</button>' +
+        '<button type="button" class="btn btn-primary" id="reset-confirm-btn">Reset sample data</button>'
     });
 
     document.getElementById('reset-cancel-btn').addEventListener('click', CampusFix.Utils.closeModal);
     document.getElementById('reset-confirm-btn').addEventListener('click', () => {
       CampusFix.Storage.resetDemoData();
       CampusFix.Utils.closeModal();
-      CampusFix.Utils.showToast('Default records restored.', 'success');
+      CampusFix.Utils.showToast('Sample data reset.', 'success');
       navigate(currentView);
     });
   }
 
   function init() {
-    document.querySelectorAll('.nav-link[data-view]').forEach((link) => {
+    document.querySelectorAll('a[data-view], a[data-staff-link]').forEach((link) => {
       link.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
-        navigate(link.getAttribute('data-view'));
+        navigate(link.getAttribute('data-view') || 'staff');
       });
     });
 
-    const quickReportBtn = document.getElementById('topbar-quick-report');
-    if (quickReportBtn) {
-      quickReportBtn.addEventListener('click', () => navigate('report'));
-    }
+    const themeBtn = document.getElementById('theme-toggle');
+    if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
+    applyThemeLabel();
 
-    const menuToggleBtn = document.getElementById('menu-toggle-btn');
-    const sidebarCloseBtn = document.getElementById('sidebar-close-btn');
-    const backdrop = document.getElementById('sidebar-backdrop');
-    if (menuToggleBtn) menuToggleBtn.addEventListener('click', openMobileSidebar);
-    if (sidebarCloseBtn) sidebarCloseBtn.addEventListener('click', closeMobileSidebar);
-    if (backdrop) backdrop.addEventListener('click', closeMobileSidebar);
-
-    const resetDemoBtn = document.getElementById('reset-demo-btn');
-    if (resetDemoBtn) {
-      resetDemoBtn.addEventListener('click', handleResetDemoData);
-    }
+    const resetBtn = document.getElementById('reset-demo-btn');
+    if (resetBtn) resetBtn.addEventListener('click', handleResetDemoData);
 
     const modalCloseBtn = document.getElementById('modal-close-btn');
     const modalOverlay = document.getElementById('modal-overlay');
     if (modalCloseBtn) modalCloseBtn.addEventListener('click', CampusFix.Utils.closeModal);
     if (modalOverlay) {
       modalOverlay.addEventListener('click', (event) => {
-        if (event.target === modalOverlay) {
-          CampusFix.Utils.closeModal();
-        }
+        if (event.target === modalOverlay) CampusFix.Utils.closeModal();
       });
     }
 
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        CampusFix.Utils.closeModal();
-        closeMobileSidebar();
-      }
+    document.querySelectorAll('[data-drawer-close]').forEach((el) => {
+      el.addEventListener('click', CampusFix.Utils.closeDrawer);
     });
 
     window.addEventListener('hashchange', () => {
-      const hashView = window.location.hash.replace('#', '');
-      if (VIEW_CONFIG[hashView] && hashView !== currentView) {
-        navigate(hashView);
-      }
+      const hashView = resolveView(window.location.hash.replace('#', ''));
+      if (hashView !== currentView) navigate(hashView);
     });
 
-    const initialHash = window.location.hash.replace('#', '');
-    navigate(VIEW_CONFIG[initialHash] ? initialHash : 'dashboard');
+    navigate(window.location.hash.replace('#', ''));
   }
 
   CampusFix.App = {

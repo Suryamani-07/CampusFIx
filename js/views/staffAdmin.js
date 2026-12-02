@@ -3,347 +3,337 @@
 
   const CampusFix = (global.CampusFix = global.CampusFix || {});
 
-  const staffFilters = {
+  const staffState = {
     search: '',
-    status: 'All',
+    status: 'Open',
     category: 'All',
-    building: 'All'
+    building: 'All',
+    selected: null
   };
 
+  const narrow = window.matchMedia('(max-width: 1023px)');
+  let container = null;
+
   function render() {
-    const container = document.getElementById('view-staff');
+    container = document.getElementById('view-staff');
     if (!container) return;
 
-    const { STATUSES, CATEGORIES, BUILDINGS } = CampusFix.Data;
     const { escapeHtml } = CampusFix.Utils;
+    const { CATEGORIES, BUILDINGS, BUILDING_META } = CampusFix.Data;
     const metrics = CampusFix.Storage.getReportMetrics();
+    const waiting = metrics.open + metrics.inProgress;
 
-    const statusOptions = ['All']
-      .concat(STATUSES)
-      .map(
-        (s) =>
-          '<option value="' +
-          escapeHtml(s) +
-          '"' +
-          (staffFilters.status === s ? ' selected' : '') +
-          '>' +
-          escapeHtml(s === 'All' ? 'All Statuses' : s) +
-          '</option>'
-      )
-      .join('');
-
-    const categoryOptions = ['All']
-      .concat(CATEGORIES)
-      .map(
-        (c) =>
-          '<option value="' +
-          escapeHtml(c) +
-          '"' +
-          (staffFilters.category === c ? ' selected' : '') +
-          '>' +
-          escapeHtml(c === 'All' ? 'All Categories' : c) +
-          '</option>'
-      )
-      .join('');
-
-    const buildingOptions = ['All']
-      .concat(BUILDINGS)
-      .map(
-        (b) =>
-          '<option value="' +
-          escapeHtml(b) +
-          '"' +
-          (staffFilters.building === b ? ' selected' : '') +
-          '>' +
-          escapeHtml(b === 'All' ? 'All Buildings' : b) +
-          '</option>'
-      )
-      .join('');
-
-    container.innerHTML =
-      '<div class="alert alert-info" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">' +
-      '<div>' +
-      '<strong>Staff Queue:</strong> Review incoming campus reports, update status along the workflow, and add remarks. Changes reflect immediately in <em>My Reports</em>.' +
-      '</div>' +
-      '<span class="badge badge-category">Active Queue: ' +
-      (metrics.open + metrics.inProgress) +
-      ' Pending</span>' +
-      '</div>' +
-      '<div class="card">' +
-      '<div class="card-header">' +
-      '<div>' +
-      '<h2 class="card-title">Staff Issue Queue</h2>' +
-      '<p class="card-subtitle">Filter complaints and click "Review &amp; Update" to inspect details or change status.</p>' +
-      '</div>' +
-      '</div>' +
-      '<div class="filter-bar">' +
-      '<div class="search-input-wrap">' +
-      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
-      '<input id="staff-search" type="search" class="form-control" value="' +
-      escapeHtml(staffFilters.search) +
-      '" placeholder="Search ID, room, or issue description...">' +
-      '</div>' +
-      '<select id="staff-filter-status" class="form-control filter-select" aria-label="Filter by status">' +
-      statusOptions +
-      '</select>' +
-      '<select id="staff-filter-category" class="form-control filter-select" aria-label="Filter by category">' +
-      categoryOptions +
-      '</select>' +
-      '<select id="staff-filter-building" class="form-control filter-select" aria-label="Filter by building">' +
-      buildingOptions +
-      '</select>' +
-      '<button type="button" id="staff-clear-filters" class="btn btn-secondary btn-sm">Reset Filters</button>' +
-      '</div>' +
-      '<div id="staff-table-container"></div>' +
-      '</div>';
-
-    const searchEl = container.querySelector('#staff-search');
-    const statusEl = container.querySelector('#staff-filter-status');
-    const catEl = container.querySelector('#staff-filter-category');
-    const bldgEl = container.querySelector('#staff-filter-building');
-    const clearBtn = container.querySelector('#staff-clear-filters');
-
-    searchEl.addEventListener('input', () => {
-      staffFilters.search = searchEl.value;
-      renderTable(container);
-    });
-    statusEl.addEventListener('change', () => {
-      staffFilters.status = statusEl.value;
-      renderTable(container);
-    });
-    catEl.addEventListener('change', () => {
-      staffFilters.category = catEl.value;
-      renderTable(container);
-    });
-    bldgEl.addEventListener('change', () => {
-      staffFilters.building = bldgEl.value;
-      renderTable(container);
-    });
-    clearBtn.addEventListener('click', () => {
-      staffFilters.search = '';
-      staffFilters.status = 'All';
-      staffFilters.category = 'All';
-      staffFilters.building = 'All';
-      searchEl.value = '';
-      statusEl.value = 'All';
-      catEl.value = 'All';
-      bldgEl.value = 'All';
-      renderTable(container);
-    });
-
-    renderTable(container);
-  }
-
-  function renderTable(container) {
-    const tableHost = container.querySelector('#staff-table-container');
-    if (!tableHost) return;
-
-    const { escapeHtml, formatDate, formatLocation, statusBadge } = CampusFix.Utils;
-    const reports = CampusFix.Storage.getReports();
-    const query = staffFilters.search.trim().toLowerCase();
-
-    const filtered = reports.filter((r) => {
-      if (staffFilters.status !== 'All' && r.status !== staffFilters.status) return false;
-      if (staffFilters.category !== 'All' && r.category !== staffFilters.category) return false;
-      if (staffFilters.building !== 'All' && r.building !== staffFilters.building) return false;
-      if (!query) return true;
-      const text = [r.id, r.category, r.building, r.floor, r.room, r.description, r.staffRemarks]
-        .join(' ')
-        .toLowerCase();
-      return text.includes(query);
-    });
-
-    if (!filtered.length) {
-      tableHost.innerHTML =
-        '<div class="empty-state">' +
-        '<h3>No complaints match these filters</h3>' +
-        '<p>Adjust your search or filter selections to view all campus reports.</p>' +
-        '</div>';
-      return;
+    function options(list, current, allLabel, labelFor) {
+      return ['All']
+        .concat(list)
+        .map(
+          (v) =>
+            '<option value="' +
+            escapeHtml(v) +
+            '"' +
+            (current === v ? ' selected' : '') +
+            '>' +
+            escapeHtml(v === 'All' ? allLabel : labelFor ? labelFor(v) : v) +
+            '</option>'
+        )
+        .join('');
     }
 
-    const rowsHtml = filtered
-      .map((report) => {
-        const snippet =
-          report.description.length > 68
-            ? report.description.slice(0, 68) + '...'
-            : report.description;
+    container.innerHTML =
+      '<div class="page-head">' +
+      '<h1 class="page-title">Report queue</h1>' +
+      '<p class="page-lead">' +
+      (waiting
+        ? waiting + (waiting === 1 ? ' report needs' : ' reports need') + ' attention. Pick one to review it and post an update.'
+        : 'Everything is resolved. Nice work.') +
+      '</p>' +
+      '</div>' +
+      '<div class="toolbar toolbar-staff">' +
+      '<div class="search">' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+      '<label class="visually-hidden" for="sq-search">Search the queue</label>' +
+      '<input id="sq-search" class="input input-search" type="search" autocomplete="off" placeholder="ID, room or description" value="' +
+      escapeHtml(staffState.search) +
+      '">' +
+      '</div>' +
+      '<label class="visually-hidden" for="sq-category">Category</label>' +
+      '<select id="sq-category" class="input select">' +
+      options(CATEGORIES, staffState.category, 'All categories') +
+      '</select>' +
+      '<label class="visually-hidden" for="sq-building">Building</label>' +
+      '<select id="sq-building" class="input select">' +
+      options(BUILDINGS, staffState.building, 'All buildings', (b) => BUILDING_META[b].short) +
+      '</select>' +
+      '</div>' +
+      '<div class="chips" role="group" aria-label="Filter by status" id="sq-chips"></div>' +
+      '<div class="queue-layout">' +
+      '<ul class="queue-list" id="sq-list" aria-label="Reports"></ul>' +
+      '<aside class="panel queue-detail" id="sq-detail" aria-live="polite"></aside>' +
+      '</div>';
 
+    const search = container.querySelector('#sq-search');
+    search.addEventListener('input', () => {
+      staffState.search = search.value;
+      renderList();
+    });
+    container.querySelector('#sq-category').addEventListener('change', (e) => {
+      staffState.category = e.target.value;
+      renderList();
+    });
+    container.querySelector('#sq-building').addEventListener('change', (e) => {
+      staffState.building = e.target.value;
+      renderList();
+    });
+
+    renderChips();
+    renderList();
+  }
+
+  function renderChips() {
+    const { escapeHtml } = CampusFix.Utils;
+    const metrics = CampusFix.Storage.getReportMetrics();
+    const host = container.querySelector('#sq-chips');
+    const opts = [
+      { key: 'Open', label: 'Needs action', count: metrics.open + metrics.inProgress },
+      { key: 'All', label: 'All', count: metrics.total }
+    ].concat(CampusFix.Data.STATUSES.map((s) => ({ key: s, label: s, count: metrics.byStatus[s] || 0 })));
+
+    host.innerHTML = opts
+      .map((o) => {
+        const active = staffState.status === o.key;
         return (
-          '<tr>' +
-          '<td><span class="code-id">' +
-          escapeHtml(report.id) +
-          '</span>' +
-          '</td>' +
-          '<td><span class="badge badge-category">' +
-          escapeHtml(report.category) +
-          '</span></td>' +
-          '<td><strong>' +
-          escapeHtml(report.building) +
-          '</strong><br><span class="form-hint">' +
-          escapeHtml(report.floor + ' · ' + report.room) +
-          '</span></td>' +
-          '<td style="max-width:260px;">' +
-          escapeHtml(snippet) +
-          '</td>' +
-          '<td>' +
-          escapeHtml(formatDate(report.createdAt)) +
-          '</td>' +
-          '<td>' +
-          statusBadge(report.status) +
-          '</td>' +
-          '<td>' +
-          '<button type="button" class="btn btn-primary btn-sm" data-staff-manage="' +
-          escapeHtml(report.id) +
-          '">Review &amp; Update</button>' +
-          '</td>' +
-          '</tr>'
+          '<button type="button" class="chip' +
+          (active ? ' active' : '') +
+          '" aria-pressed="' +
+          active +
+          '" data-filter="' +
+          escapeHtml(o.key) +
+          '">' +
+          escapeHtml(o.label) +
+          ' <span class="chip-count num">' +
+          o.count +
+          '</span></button>'
         );
       })
       .join('');
 
-    tableHost.innerHTML =
-      '<div class="table-wrap">' +
-      '<table class="data-table">' +
-      '<thead><tr>' +
-      '<th>Report ID</th>' +
-      '<th>Category</th>' +
-      '<th>Location</th>' +
-      '<th>Issue Summary</th>' +
-      '<th>Submitted</th>' +
-      '<th>Status</th>' +
-      '<th>Action</th>' +
-      '</tr></thead>' +
-      '<tbody>' +
-      rowsHtml +
-      '</tbody>' +
-      '</table>' +
-      '</div>';
-
-    tableHost.querySelectorAll('[data-staff-manage]').forEach((btn) => {
+    host.querySelectorAll('[data-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        openManageModal(btn.getAttribute('data-staff-manage'));
+        staffState.status = btn.getAttribute('data-filter');
+        renderChips();
+        renderList();
       });
     });
   }
 
-  function openManageModal(reportId) {
-    const report = CampusFix.Storage.getReportById(reportId);
-    if (!report) return;
+  function filteredReports() {
+    const query = staffState.search.trim().toLowerCase();
+    return CampusFix.Storage.getReports().filter((r) => {
+      if (staffState.status === 'Open' && r.status === 'Resolved') return false;
+      if (staffState.status !== 'Open' && staffState.status !== 'All' && r.status !== staffState.status) return false;
+      if (staffState.category !== 'All' && r.category !== staffState.category) return false;
+      if (staffState.building !== 'All' && r.building !== staffState.building) return false;
+      if (!query) return true;
+      return [r.id, r.category, r.building, r.floor, r.room, r.description, r.staffRemarks]
+        .join(' ')
+        .toLowerCase()
+        .includes(query);
+    });
+  }
 
-    const { STATUSES } = CampusFix.Data;
-    const { escapeHtml, formatDateTime, formatLocation, statusBadge, renderTimeline } = CampusFix.Utils;
+  function renderList() {
+    const listEl = container.querySelector('#sq-list');
+    const { escapeHtml, timeAgo, shortBuilding, statusBadge } = CampusFix.Utils;
+    const list = filteredReports();
 
-    const statusOptions = STATUSES.map(
-      (s) =>
-        '<option value="' +
-        escapeHtml(s) +
-        '"' +
-        (report.status === s ? ' selected' : '') +
-        '>' +
-        escapeHtml(s) +
-        '</option>'
-    ).join('');
+    if (!narrow.matches && list.length && !list.some((r) => r.id === staffState.selected)) {
+      staffState.selected = list[0].id;
+    }
 
-    const photoHtml = report.imageData
-      ? '<div style="margin-top:12px;">' +
-        '<strong style="font-size:0.84rem;display:block;margin-bottom:6px;">Attached Photo:</strong>' +
-        '<img src="' +
-        report.imageData +
-        '" alt="Issue attachment" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border-color);">' +
-        '</div>'
-      : '';
+    if (!list.length) {
+      listEl.innerHTML =
+        '<li class="empty"><h2 class="empty-title">No reports here.</h2><p>Try a different status or clear the filters.</p></li>';
+      renderDetail(null);
+      return;
+    }
 
-    const historyHtml = Array.isArray(report.history) && report.history.length
-      ? '<ul style="margin:8px 0 0;padding-left:18px;font-size:0.82rem;color:var(--text-secondary);">' +
-        report.history
-          .slice()
-          .reverse()
-          .map(
-            (h) =>
-              '<li style="margin-bottom:4px;"><strong>' +
-              escapeHtml(h.status) +
-              '</strong> (' +
-              escapeHtml(formatDateTime(h.timestamp)) +
-              '): ' +
-              escapeHtml(h.note) +
-              '</li>'
-          )
-          .join('') +
-        '</ul>'
-      : '';
+    listEl.innerHTML = list
+      .map((r) => {
+        const selected = r.id === staffState.selected;
+        const snippet = r.description.length > 90 ? r.description.slice(0, 90) + '…' : r.description;
+        return (
+          '<li>' +
+          '<button type="button" class="queue-item' +
+          (selected ? ' is-selected' : '') +
+          '" data-pick="' +
+          escapeHtml(r.id) +
+          '" aria-current="' +
+          (selected ? 'true' : 'false') +
+          '">' +
+          '<span class="queue-item-top"><span class="report-id num">' +
+          escapeHtml(r.id) +
+          '</span>' +
+          statusBadge(r.status) +
+          '</span>' +
+          '<span class="queue-item-title">' +
+          escapeHtml(r.category) +
+          ' in ' +
+          escapeHtml(shortBuilding(r.building)) +
+          ', ' +
+          escapeHtml(r.room) +
+          '</span>' +
+          '<span class="queue-item-snippet">' +
+          escapeHtml(snippet) +
+          '</span>' +
+          '<span class="queue-item-age">' +
+          escapeHtml(timeAgo(r.createdAt)) +
+          '</span>' +
+          '</button>' +
+          '</li>'
+        );
+      })
+      .join('');
 
-    const bodyHtml =
-      '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
-      '<div style="display:flex;align-items:center;gap:8px;">' +
-      '<span class="code-id">' +
-      escapeHtml(report.id) +
-      '</span>' +
-      '<span class="badge badge-category">' +
-      escapeHtml(report.category) +
-      '</span>' +
-      '</div>' +
-      statusBadge(report.status) +
-      '</div>' +
-      '<div style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:10px;">' +
-      '<strong>Location:</strong> ' +
-      escapeHtml(formatLocation(report)) +
-      '<br><strong>Submitted:</strong> ' +
-      escapeHtml(formatDateTime(report.createdAt)) +
-      '</div>' +
-      '<div style="background:var(--bg-subtle);padding:12px;border-radius:8px;border:1px solid var(--border-color);font-size:0.92rem;">' +
-      escapeHtml(report.description) +
-      '</div>' +
-      photoHtml +
-      renderTimeline(report) +
-      '<form id="staff-update-form" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border-color);">' +
-      '<div class="form-group" style="margin-bottom:12px;">' +
-      '<label class="form-label" for="staff-status-select">Update Status</label>' +
-      '<select id="staff-status-select" class="form-control">' +
-      statusOptions +
-      '</select>' +
-      '</div>' +
-      '<div class="form-group">' +
-      '<label class="form-label" for="staff-remarks-input">Staff Remarks</label>' +
-      '<textarea id="staff-remarks-input" class="form-control" style="min-height:80px;" maxlength="300" placeholder="Add inspection notes, assigned team, or resolution details...">' +
-      escapeHtml(report.staffRemarks || '') +
-      '</textarea>' +
-      '</div>' +
-      '</form>' +
-      '<div style="margin-top:14px;">' +
-      '<strong style="font-size:0.84rem;color:var(--navy-900);">Activity Log</strong>' +
-      historyHtml +
-      '</div>';
-
-    const footerHtml =
-      '<button type="button" class="btn btn-secondary" id="modal-cancel-btn">Cancel</button>' +
-      '<button type="button" class="btn btn-primary" id="modal-save-btn">Save Update</button>';
-
-    CampusFix.Utils.openModal({
-      title: 'Complaint Details & Staff Update',
-      bodyHtml,
-      footerHtml
+    listEl.querySelectorAll('[data-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => select(btn.getAttribute('data-pick')));
     });
 
-    document.getElementById('modal-cancel-btn').addEventListener('click', CampusFix.Utils.closeModal);
-    document.getElementById('modal-save-btn').addEventListener('click', () => {
-      const nextStatus = document.getElementById('staff-status-select').value;
-      const nextRemarks = document.getElementById('staff-remarks-input').value;
+    renderDetail(staffState.selected ? CampusFix.Storage.getReportById(staffState.selected) : null);
+  }
 
-      const updated = CampusFix.Storage.updateReport(report.id, {
-        status: nextStatus,
-        staffRemarks: nextRemarks
-      });
+  function select(id) {
+    staffState.selected = id;
+    const report = CampusFix.Storage.getReportById(id);
+    container.querySelectorAll('[data-pick]').forEach((btn) => {
+      const on = btn.getAttribute('data-pick') === id;
+      btn.classList.toggle('is-selected', on);
+      btn.setAttribute('aria-current', on ? 'true' : 'false');
+    });
 
-      if (!updated.ok) {
-        CampusFix.Utils.showToast(updated.error, 'error');
+    if (narrow.matches) {
+      const body = CampusFix.Utils.openDrawer({ title: report.id, bodyHtml: detailHtml(report) });
+      if (body) bindDetail(body, report, true);
+    } else {
+      renderDetail(report);
+    }
+  }
+
+  function renderDetail(report) {
+    const host = container.querySelector('#sq-detail');
+    if (!host) return;
+    if (!report) {
+      host.innerHTML = '<p class="empty-note">Pick a report from the list to review it.</p>';
+      return;
+    }
+    host.innerHTML = '<p class="detail-id report-id num">' + CampusFix.Utils.escapeHtml(report.id) + '</p>' + detailHtml(report);
+    bindDetail(host, report, false);
+  }
+
+  function detailHtml(report) {
+    const { escapeHtml, statusBadge, formatDateTime, statusKey } = CampusFix.Utils;
+    const { STATUSES } = CampusFix.Data;
+
+    const statusChoices = STATUSES.map(
+      (s) =>
+        '<label class="choice segment" data-status="' +
+        statusKey(s) +
+        '"><input class="visually-hidden" type="radio" name="staff-status" value="' +
+        escapeHtml(s) +
+        '"' +
+        (report.status === s ? ' checked' : '') +
+        '><span>' +
+        escapeHtml(s) +
+        '</span></label>'
+    ).join('');
+
+    const history = (report.history || [])
+      .slice()
+      .reverse()
+      .map(
+        (h) =>
+          '<li><span class="activity-when">' +
+          escapeHtml(formatDateTime(h.timestamp)) +
+          '</span><span class="activity-what"><strong>' +
+          escapeHtml(h.status) +
+          '.</strong> ' +
+          escapeHtml(h.note) +
+          '</span></li>'
+      )
+      .join('');
+
+    return (
+      '<div class="detail">' +
+      '<div class="detail-head">' +
+      '<h2 class="detail-title">' +
+      escapeHtml(report.category) +
+      ' in ' +
+      escapeHtml(report.building) +
+      '</h2>' +
+      statusBadge(report.status) +
+      '</div>' +
+      '<p class="report-where">' +
+      escapeHtml(report.floor + ', ' + report.room) +
+      '. Reported ' +
+      escapeHtml(formatDateTime(report.createdAt)) +
+      '.</p>' +
+      '<p class="report-desc">' +
+      escapeHtml(report.description) +
+      '</p>' +
+      (report.imageData
+        ? '<img class="detail-photo" src="' + report.imageData + '" alt="Photo attached to ' + escapeHtml(report.id) + '">'
+        : '') +
+      '<form class="detail-form" data-detail-form novalidate>' +
+      '<div class="field">' +
+      '<p class="field-label" id="lbl-staff-status">Status</p>' +
+      '<div class="segmented segmented-status" role="radiogroup" aria-labelledby="lbl-staff-status">' +
+      statusChoices +
+      '</div>' +
+      '</div>' +
+      '<div class="field">' +
+      '<label class="field-label" for="staff-note">Note for the student</label>' +
+      '<textarea id="staff-note" class="input textarea textarea-sm" maxlength="300" placeholder="Who is on it, and what happens next">' +
+      escapeHtml(report.staffRemarks || '') +
+      '</textarea>' +
+      '<p class="field-help">The student sees this on their report.</p>' +
+      '</div>' +
+      '<button type="submit" class="btn btn-primary btn-full">Save update</button>' +
+      '</form>' +
+      (history ? '<h3 class="detail-sub">Activity</h3><ol class="activity">' + history + '</ol>' : '') +
+      '</div>'
+    );
+  }
+
+  function bindDetail(host, report, inDrawer) {
+    const form = host.querySelector('[data-detail-form]');
+    if (!form) return;
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const picked = form.querySelector('input[name="staff-status"]:checked');
+      const nextStatus = picked ? picked.value : report.status;
+      const note = form.querySelector('#staff-note').value;
+
+      const result = CampusFix.Storage.updateReport(report.id, { status: nextStatus, staffRemarks: note });
+      if (!result.ok) {
+        CampusFix.Utils.showToast(result.error, 'error');
         return;
       }
 
-      CampusFix.Utils.closeModal();
-      CampusFix.Utils.showToast('Updated ' + report.id + ' to "' + nextStatus + '".', 'success');
+      CampusFix.Utils.showToast(
+        nextStatus !== report.status ? report.id + ' moved to ' + nextStatus + '.' : 'Update saved for ' + report.id + '.',
+        'success'
+      );
       CampusFix.App.refreshBadges();
-      render();
+      if (inDrawer) CampusFix.Utils.closeDrawer();
+      renderChips();
+      renderList();
+      const lead = container.querySelector('.page-lead');
+      const metrics = CampusFix.Storage.getReportMetrics();
+      const waiting = metrics.open + metrics.inProgress;
+      if (lead) {
+        lead.textContent = waiting
+          ? waiting + (waiting === 1 ? ' report needs' : ' reports need') + ' attention. Pick one to review it and post an update.'
+          : 'Everything is resolved. Nice work.';
+      }
     });
   }
 

@@ -3,137 +3,157 @@
 
   const CampusFix = (global.CampusFix = global.CampusFix || {});
 
+  function greeting() {
+    const h = new Date().getHours();
+    if (h < 12) return 'Good morning.';
+    if (h < 17) return 'Good afternoon.';
+    return 'Good evening.';
+  }
+
+  function reportRow(report) {
+    const { escapeHtml, timeAgo, shortBuilding, statusBadge, categoryIcon } = CampusFix.Utils;
+    return (
+      '<li>' +
+      '<button type="button" class="report-line" data-track="' +
+      escapeHtml(report.id) +
+      '">' +
+      '<span class="cat-badge" aria-hidden="true">' +
+      categoryIcon(report.category, 20) +
+      '</span>' +
+      '<span class="report-line-main">' +
+      '<span class="report-line-title">' +
+      escapeHtml(report.category) +
+      ' in ' +
+      escapeHtml(shortBuilding(report.building)) +
+      '</span>' +
+      '<span class="report-line-sub"><span class="report-id num">' +
+      escapeHtml(report.id) +
+      '</span><span>' +
+      escapeHtml(report.room) +
+      '</span><span>' +
+      escapeHtml(timeAgo(report.createdAt)) +
+      '</span></span>' +
+      '</span>' +
+      statusBadge(report.status) +
+      '</button>' +
+      '</li>'
+    );
+  }
+
   function render() {
-    const container = document.getElementById('view-dashboard');
+    const container = document.getElementById('view-home');
     if (!container) return;
 
+    const { escapeHtml, categoryIcon } = CampusFix.Utils;
+    const { CATEGORIES, CATEGORY_META } = CampusFix.Data;
+    const reports = CampusFix.Storage.getReports();
     const metrics = CampusFix.Storage.getReportMetrics();
-    const recentReports = CampusFix.Storage.getReports().slice(0, 6);
-    const { escapeHtml, formatDate, formatLocation, statusBadge } = CampusFix.Utils;
+    const recent = reports.slice(0, 5);
+    const fixDays = CampusFix.Utils.averageFixDays(reports);
 
-    const rowsHtml = recentReports.length
-      ? recentReports
-          .map((report) => {
-            return (
-              '<tr>' +
-              '<td>' +
-              '<span class="code-id">' +
-              escapeHtml(report.id) +
-              '</span>' +
-              '</td>' +
-              '<td><span class="badge badge-category">' +
-              escapeHtml(report.category) +
-              '</span></td>' +
-              '<td>' +
-              escapeHtml(formatLocation(report)) +
-              '</td>' +
-              '<td>' +
-              escapeHtml(formatDate(report.createdAt)) +
-              '</td>' +
-              '<td>' +
-              statusBadge(report.status) +
-              '</td>' +
-              '<td>' +
-              '<button type="button" class="btn btn-secondary btn-sm" data-dash-view="' +
-              escapeHtml(report.id) +
-              '">Track</button>' +
-              '</td>' +
-              '</tr>'
-            );
-          })
-          .join('')
-      : '<tr><td colspan="6"><div class="empty-state"><h3>No reports yet</h3><p>Submit a campus issue to get started.</p></div></td></tr>';
+    const tiles = CATEGORIES.map(
+      (cat) =>
+        '<button type="button" class="cat-tile" data-start="' +
+        escapeHtml(cat) +
+        '">' +
+        '<span class="cat-tile-icon">' +
+        categoryIcon(cat, 26) +
+        '</span>' +
+        '<span class="cat-tile-name">' +
+        escapeHtml(cat) +
+        '</span>' +
+        '<span class="cat-tile-hint">' +
+        escapeHtml(CATEGORY_META[cat].hint) +
+        '</span>' +
+        '</button>'
+    ).join('');
+
+    const waiting = metrics.submitted + metrics.underReview;
+
+    const pulse =
+      metrics.total === 0
+        ? '<p class="pulse-sentence">No reports yet. Be the first to flag something.</p>'
+        : '<p class="pulse-sentence">' +
+          '<strong class="num">' +
+          metrics.inProgress +
+          '</strong> ' +
+          (metrics.inProgress === 1 ? 'issue is' : 'issues are') +
+          ' being fixed right now, <strong class="num">' +
+          waiting +
+          '</strong> ' +
+          (waiting === 1 ? 'is' : 'are') +
+          ' waiting for review, and <strong class="num">' +
+          metrics.resolved +
+          '</strong> ' +
+          (metrics.resolved === 1 ? 'has' : 'have') +
+          ' been sorted.</p>';
 
     container.innerHTML =
-      '<div class="hero-banner">' +
-      '<div>' +
-      '<h2 class="hero-title">Make campus problems visible. Make follow-up easier.</h2>' +
-      '<p class="hero-description">One shared place for students to log maintenance issues with clear location details, and for campus staff to review, update status, and spot recurring patterns.</p>' +
+      '<div class="home-hero">' +
+      '<h1 class="page-title home-title">' +
+      greeting() +
+      '</h1>' +
+      '<p class="page-lead">Something broken on campus? Tell us what and where, and follow it until it’s fixed.</p>' +
       '</div>' +
-      '<div class="hero-actions">' +
-      '<button type="button" class="btn btn-primary" data-navigate="report">+ Report an Issue</button>' +
-      '<button type="button" class="btn btn-secondary" data-navigate="my-reports">Track My Reports</button>' +
+      '<section class="home-start" aria-labelledby="start-heading">' +
+      '<h2 id="start-heading" class="section-title">What needs fixing?</h2>' +
+      '<div class="cat-grid">' +
+      tiles +
       '</div>' +
+      '</section>' +
+      '<div class="home-columns">' +
+      '<section class="panel" aria-labelledby="recent-heading">' +
+      '<div class="panel-head">' +
+      '<h2 id="recent-heading" class="section-title">Recent reports</h2>' +
+      '<a href="#my-reports" class="text-link" data-go="my-reports">See all</a>' +
       '</div>' +
-      '<div class="workflow-grid" aria-label="CampusFix workflow">' +
-      '<div class="workflow-step"><div class="workflow-num">01</div><div><div class="workflow-step-title">Report</div><div class="workflow-step-desc">Student submits issue, location &amp; optional photo</div></div></div>' +
-      '<div class="workflow-step"><div class="workflow-num">02</div><div><div class="workflow-step-title">Review</div><div class="workflow-step-desc">Authorized staff inspect the structured queue</div></div></div>' +
-      '<div class="workflow-step"><div class="workflow-num">03</div><div><div class="workflow-step-title">Update</div><div class="workflow-step-desc">Status &amp; staff remarks reflect in student tracking</div></div></div>' +
-      '<div class="workflow-step"><div class="workflow-num">04</div><div><div class="workflow-step-title">Learn</div><div class="workflow-step-desc">Analytics reveal common issue patterns</div></div></div>' +
+      (recent.length
+        ? '<ul class="report-lines">' + recent.map(reportRow).join('') + '</ul>'
+        : '<p class="empty-note">No reports yet. Pick a category above to make the first one.</p>') +
+      '</section>' +
+      '<aside class="home-side">' +
+      '<section class="panel panel-tinted" aria-labelledby="pulse-heading">' +
+      '<h2 id="pulse-heading" class="section-title">Campus right now</h2>' +
+      pulse +
+      CampusFix.Charts.renderStatusStrip(metrics.byStatus) +
+      (fixDays !== null ? '<p class="pulse-foot">' + 'Fixes take about ' + escapeHtml(CampusFix.Utils.describeDays(fixDays)) + ' on average.' + '</p>' : '') +
+      '</section>' +
+      '<form class="panel lookup" id="home-lookup" novalidate>' +
+      '<label for="home-lookup-input" class="section-title">Have a report ID?</label>' +
+      '<div class="lookup-row">' +
+      '<input id="home-lookup-input" class="input" type="text" inputmode="text" autocomplete="off" placeholder="CF-2026-108">' +
+      '<button type="submit" class="btn btn-secondary">Track</button>' +
       '</div>' +
-      '<div class="stats-grid">' +
-      '<div class="stat-card">' +
-      '<div class="stat-top"><span class="stat-label">Total Reports</span><div class="stat-icon navy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div></div>' +
-      '<div class="stat-value">' +
-      metrics.total +
-      '</div>' +
-      '<div class="stat-hint">All logged campus reports</div>' +
-      '</div>' +
-      '<div class="stat-card">' +
-      '<div class="stat-top"><span class="stat-label">Open Reports</span><div class="stat-icon amber"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div></div>' +
-      '<div class="stat-value">' +
-      metrics.open +
-      '</div>' +
-      '<div class="stat-hint">' +
-      metrics.submitted +
-      ' Submitted · ' +
-      metrics.underReview +
-      ' Under Review</div>' +
-      '</div>' +
-      '<div class="stat-card">' +
-      '<div class="stat-top"><span class="stat-label">In-Progress Reports</span><div class="stat-icon cyan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div></div>' +
-      '<div class="stat-value">' +
-      metrics.inProgress +
-      '</div>' +
-      '<div class="stat-hint">Currently being addressed</div>' +
-      '</div>' +
-      '<div class="stat-card">' +
-      '<div class="stat-top"><span class="stat-label">Resolved Reports</span><div class="stat-icon teal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div></div>' +
-      '<div class="stat-value">' +
-      metrics.resolved +
-      '</div>' +
-      '<div class="stat-hint">Completed &amp; closed</div>' +
-      '</div>' +
-      '</div>' +
-      '<div class="card">' +
-      '<div class="card-header">' +
-      '<div>' +
-      '<h3 class="card-title">Recent Complaints</h3>' +
-      '<p class="card-subtitle">Latest campus issues across student and staff views (shared local storage)</p>' +
-      '</div>' +
-      '<button type="button" class="btn btn-secondary btn-sm" data-navigate="my-reports">View All Reports</button>' +
-      '</div>' +
-      '<div class="table-wrap">' +
-      '<table class="data-table">' +
-      '<thead><tr>' +
-      '<th>Report ID</th>' +
-      '<th>Category</th>' +
-      '<th>Location</th>' +
-      '<th>Date</th>' +
-      '<th>Status</th>' +
-      '<th>Action</th>' +
-      '</tr></thead>' +
-      '<tbody>' +
-      rowsHtml +
-      '</tbody>' +
-      '</table>' +
-      '</div>' +
+      '</form>' +
+      '</aside>' +
       '</div>';
 
-    container.querySelectorAll('[data-navigate]').forEach((btn) => {
+    container.querySelectorAll('[data-start]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        CampusFix.App.navigate(btn.getAttribute('data-navigate'));
+        CampusFix.App.navigate('report', { category: btn.getAttribute('data-start') });
       });
     });
 
-    container.querySelectorAll('[data-dash-view]').forEach((btn) => {
+    container.querySelectorAll('[data-track]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-dash-view');
-        CampusFix.App.navigate('my-reports', { searchId: id });
+        CampusFix.App.navigate('my-reports', { searchId: btn.getAttribute('data-track') });
       });
+    });
+
+    container.querySelectorAll('[data-go]').forEach((link) => {
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        CampusFix.App.navigate(link.getAttribute('data-go'));
+      });
+    });
+
+    container.querySelector('#home-lookup').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const value = container.querySelector('#home-lookup-input').value.trim();
+      CampusFix.App.navigate('my-reports', { searchId: value });
     });
   }
 
   CampusFix.Views = CampusFix.Views || {};
-  CampusFix.Views.dashboard = { render };
+  CampusFix.Views.home = { render };
 })(window);

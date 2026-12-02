@@ -19,12 +19,21 @@
 
 | Module | File(s) | Purpose |
 | :--- | :--- | :--- |
-| **1. Landing / Dashboard** | `js/views/dashboard.js` | Summary KPIs (Total, Open, In-Progress, Resolved), workflow overview, recent complaints, Quick Report CTA |
-| **2. Student Portal** | `js/views/reportForm.js` | Issue submission form with validation, optional image upload preview, unique Report ID (`CF-YYYY-XXX`), confirmation card |
-| **3. My Reports** | `js/views/myReports.js` | Search by Report ID, status filter, 4-stage visual status timeline, staff remarks, photo preview modal |
-| **4. Staff Admin Dashboard** | `js/views/staffAdmin.js` | Demo staff queue, multi-filter search, complaint detail modal, status update & staff remarks editor |
-| **5. Analytics** | `js/views/analytics.js` | Total complaints, resolution rate, SVG status donut chart, category & building bar charts |
-| **6. Feedback** | `js/views/feedback.js` | 1–5 ease-of-use rating form, local persistence, average score & rating distribution stats |
+| **1. Home** | `js/views/dashboard.js` | Greeting, one-tap category start, recent reports, a "campus right now" summary, report ID lookup |
+| **2. Report an issue** | `js/views/reportForm.js` | Guided 3-step flow (What → Where → Details) with a live summary, photo drop zone, and a confirmation with a copyable Report ID (`CF-YYYY-XXX`) |
+| **3. My Reports** | `js/views/myReports.js` | Search and status filters; each report expands to show its timeline, staff note and photo |
+| **4. Staff queue** | `js/views/staffAdmin.js` | Filterable queue with a detail panel (a drawer on small screens) to change status and leave a note for the student |
+| **5. Insights** | `js/views/analytics.js` | Plain-language summary, key figures, status bar, category and building charts |
+| **6. Feedback** | `js/views/feedback.js` | 1–5 ease-of-use rating, average score, distribution and recent comments |
+
+---
+
+## Design ("Quad")
+
+- **Palette:** deep evergreen on cool porcelain, with brass reserved for small moments (focus ring, active tab, the success check). A matching dark theme follows the system setting and can be switched from the top bar.
+- **Type:** Fraunces for headings and large numbers, Manrope for everything else. Both are stored in `fonts/` (SIL Open Font License), so the app works offline and from `file://`.
+- **Navigation:** a floating pill menu on desktop, a bottom tab bar on phones. Staff pages live behind "Staff desk", with their own Queue and Insights tabs.
+- **Accessibility:** visible keyboard focus, focus kept inside dialogs and the drawer (Escape closes them), real radio inputs behind every tile, and all motion turned off under "reduce motion".
 
 ---
 
@@ -32,25 +41,21 @@
 
 ```text
 CampusFix/
-├── index.html               # App shell, responsive sidebar, topbar, views, modal & toast containers
-├── README.md                # Setup guide, architecture, and prototype scope notes
+├── index.html               # App shell: top nav, staff bar, mobile tab bar, modal, drawer, toasts
+├── README.md
+├── fonts/                   # Fraunces + Manrope variable fonts and their licences
 ├── css/
-│   ├── variables.css        # Navy, white, and teal design tokens
-│   ├── layout.css           # Sidebar navigation, header, responsive breakpoints
-│   └── components.css       # Cards, tables, forms, badges, timelines, charts, modals
+│   ├── variables.css        # Design tokens, light and dark themes
+│   ├── base.css             # Font faces, reset, type, focus, reduced motion
+│   ├── layout.css           # Navigation, page container, breakpoints
+│   └── components.css       # Buttons, tiles, report flow, lists, timeline, charts, dialogs
 └── js/
-    ├── data.js              # Categories, buildings, floors, statuses, and sample demo data
-    ├── storage.js           # LocalStorage CRUD, Report ID generator, metrics, reset demo data
-    ├── utils.js             # Escaping, date/location formatting, timeline renderer, image compression
-    ├── charts.js            # Zero-dependency SVG donut & horizontal bar charts
-    ├── app.js               # Hash router, navigation, modal/toast wiring, demo reset handler
-    └── views/
-        ├── dashboard.js
-        ├── reportForm.js
-        ├── myReports.js
-        ├── staffAdmin.js
-        ├── analytics.js
-        └── feedback.js
+    ├── data.js              # Categories (with icons), buildings, floors, statuses, sample data
+    ├── storage.js           # LocalStorage CRUD, Report ID generator, metrics, reset
+    ├── utils.js             # Escaping, dates, status chips, timeline, toasts, modal/drawer focus handling
+    ├── charts.js            # Status strip and horizontal bar charts (no dependencies)
+    ├── app.js               # Hash router, navigation state, theme toggle
+    └── views/               # One file per page (see table above)
 ```
 
 ---

@@ -7,98 +7,81 @@
     const container = document.getElementById('view-analytics');
     if (!container) return;
 
+    const { escapeHtml, shortBuilding, averageFixDays, describeDays } = CampusFix.Utils;
+    const { renderHorizontalBarChart, renderStatusStrip } = CampusFix.Charts;
+    const reports = CampusFix.Storage.getReports();
     const metrics = CampusFix.Storage.getReportMetrics();
-    const { renderHorizontalBarChart, renderStatusDonutChart } = CampusFix.Charts;
-    const { escapeHtml } = CampusFix.Utils;
 
-    const resolutionRate =
-      metrics.total > 0 ? Math.round((metrics.resolved / metrics.total) * 100) : 0;
+    const rate = metrics.total ? Math.round((metrics.resolved / metrics.total) * 100) : 0;
+    const fixDays = averageFixDays(reports);
 
     const categoryEntries = CampusFix.Data.CATEGORIES.map((cat) => ({
       label: cat,
       value: metrics.byCategory[cat] || 0
     })).sort((a, b) => b.value - a.value);
 
-    const locationEntries = Object.keys(metrics.byBuilding)
-      .map((building) => ({
-        label: building,
-        value: metrics.byBuilding[building]
-      }))
+    const buildingEntries = Object.keys(metrics.byBuilding)
+      .map((b) => ({ label: shortBuilding(b), full: b, value: metrics.byBuilding[b] }))
       .sort((a, b) => b.value - a.value);
 
-    const topCategory =
-      categoryEntries.length && categoryEntries[0].value > 0
-        ? categoryEntries[0].label + ' (' + categoryEntries[0].value + ')'
-        : 'None yet';
+    let summary = 'No reports yet, so there is nothing to learn from.';
+    if (metrics.total) {
+      const top = categoryEntries[0];
+      const inTop = reports.filter((r) => r.category === top.label);
+      const byB = {};
+      inTop.forEach((r) => (byB[r.building] = (byB[r.building] || 0) + 1));
+      const topB = Object.keys(byB).sort((a, b) => byB[b] - byB[a])[0];
+      const leaders = categoryEntries.filter((e) => e.value === top.value).map((e) => e.label);
+      const tie = leaders.length > 1;
+      const leaderText = tie
+        ? leaders.slice(0, -1).join(', ') + ' and ' + leaders[leaders.length - 1] + ' are reported most often'
+        : top.label + ' is the most reported issue';
 
-    const topLocation =
-      locationEntries.length && locationEntries[0].value > 0
-        ? locationEntries[0].label + ' (' + locationEntries[0].value + ')'
-        : 'None yet';
+      summary =
+        leaderText +
+        (topB && !tie ? ', mostly in ' + shortBuilding(topB) : '') +
+        '. ' +
+        rate +
+        '% of reports are resolved' +
+        (fixDays !== null ? ', and fixes take about ' + describeDays(fixDays) + '.' : '.');
+    }
 
     container.innerHTML =
-      '<div class="stats-grid">' +
-      '<div class="stat-card">' +
-      '<div class="stat-top"><span class="stat-label">Total Complaints</span></div>' +
-      '<div class="stat-value">' +
+      '<div class="page-head">' +
+      '<h1 class="page-title">Campus insights</h1>' +
+      '<p class="page-lead">' +
+      escapeHtml(summary) +
+      '</p>' +
+      '</div>' +
+      '<section class="panel figures" aria-label="Key figures">' +
+      '<div class="figure"><span class="figure-value num">' +
       metrics.total +
-      '</div>' +
-      '<div class="stat-hint">Across all campus blocks</div>' +
-      '</div>' +
-      '<div class="stat-card">' +
-      '<div class="stat-top"><span class="stat-label">Resolution Rate</span></div>' +
-      '<div class="stat-value">' +
-      resolutionRate +
-      '%</div>' +
-      '<div class="stat-hint">' +
-      metrics.resolved +
-      ' of ' +
-      metrics.total +
-      ' resolved</div>' +
-      '</div>' +
-      '<div class="stat-card">' +
-      '<div class="stat-top"><span class="stat-label">Most Common Category</span></div>' +
-      '<div class="stat-value" style="font-size:1.25rem;padding-top:6px;">' +
-      escapeHtml(topCategory) +
-      '</div>' +
-      '<div class="stat-hint">Direct count from stored reports</div>' +
-      '</div>' +
-      '<div class="stat-card">' +
-      '<div class="stat-top"><span class="stat-label">Highest Reported Area</span></div>' +
-      '<div class="stat-value" style="font-size:1.15rem;padding-top:6px;">' +
-      escapeHtml(topLocation) +
-      '</div>' +
-      '<div class="stat-hint">Helps staff spot recurring hotspots</div>' +
-      '</div>' +
-      '</div>' +
-      '<div class="grid-2">' +
-      '<div class="card">' +
-      '<div class="card-header">' +
-      '<div>' +
-      '<h2 class="card-title">Complaints by Status</h2>' +
-      '<p class="card-subtitle">Distribution across the 4-stage tracking workflow</p>' +
-      '</div>' +
-      '</div>' +
-      renderStatusDonutChart(metrics.byStatus) +
-      '</div>' +
-      '<div class="card">' +
-      '<div class="card-header">' +
-      '<div>' +
-      '<h2 class="card-title">Complaints by Category</h2>' +
-      '<p class="card-subtitle">Helps identify which maintenance skills are needed most</p>' +
-      '</div>' +
-      '</div>' +
+      '</span><span class="figure-label">reports logged</span></div>' +
+      '<div class="figure"><span class="figure-value num">' +
+      rate +
+      '%</span><span class="figure-label">resolved</span></div>' +
+      '<div class="figure"><span class="figure-value num">' +
+      (fixDays !== null ? escapeHtml(describeDays(fixDays)) : '—') +
+      '</span><span class="figure-label">average time to fix</span></div>' +
+      '<div class="figure"><span class="figure-value num">' +
+      (metrics.open + metrics.inProgress) +
+      '</span><span class="figure-label">still open</span></div>' +
+      '</section>' +
+      '<section class="panel" aria-labelledby="ins-status">' +
+      '<h2 class="section-title" id="ins-status">Where things stand</h2>' +
+      renderStatusStrip(metrics.byStatus) +
+      '</section>' +
+      '<div class="two-col">' +
+      '<section class="panel" aria-labelledby="ins-cat">' +
+      '<h2 class="section-title" id="ins-cat">By category</h2>' +
+      '<p class="section-help">Shows which repair skills are needed most.</p>' +
       renderHorizontalBarChart(categoryEntries, { showPercent: true }) +
-      '</div>' +
-      '</div>' +
-      '<div class="card" style="margin-top:20px;">' +
-      '<div class="card-header">' +
-      '<div>' +
-      '<h2 class="card-title">Complaints by Location (Building)</h2>' +
-      '<p class="card-subtitle">Step 4 (Learn): Spot campus areas needing preventive checks</p>' +
-      '</div>' +
-      '</div>' +
-      renderHorizontalBarChart(locationEntries, { showPercent: true }) +
+      '</section>' +
+      '<section class="panel" aria-labelledby="ins-bld">' +
+      '<h2 class="section-title" id="ins-bld">By building</h2>' +
+      '<p class="section-help">Places that may need a preventive check.</p>' +
+      renderHorizontalBarChart(buildingEntries, { showPercent: true }) +
+      '</section>' +
       '</div>';
   }
 

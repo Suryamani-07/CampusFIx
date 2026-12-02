@@ -1,71 +1,121 @@
-/* CampusFix Design System Tokens
- * Palette: Navy Blue, Clean White, and Teal
+/* CampusFix — "Quad" design tokens
+ * Evergreen ink on cool porcelain, with brass reserved for small moments.
+ * Light is the default; [data-theme="dark"] is set on <html> by the inline
+ * script in index.html (saved choice, else the system preference).
  */
 :root {
-  /* Brand Colors */
-  --navy-950: #0a192f;
-  --navy-900: #0f2744;
-  --navy-800: #16375e;
-  --navy-700: #1e4976;
-  --navy-100: #e6eef8;
-  --navy-50: #f2f6fb;
+  color-scheme: light;
 
-  --teal-700: #0f766e;
-  --teal-600: #0d9488;
-  --teal-500: #14b8a6;
-  --teal-100: #ccfbf1;
-  --teal-50: #f0fdfa;
+  /* Core palette */
+  --paper: #f5f6f3;
+  --paper-deep: #eceee9;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --ink: #13261c;
+  --ink-soft: #2c3f34;
+  --muted: #5d6b63;
+  --faint: #8a968f;
+  --hairline: #e1e5df;
+  --hairline-strong: #cdd3cb;
 
-  /* Neutrals */
-  --white: #ffffff;
-  --bg-canvas: #f4f7fb;
-  --bg-subtle: #f8fafc;
-  --border-color: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --evergreen: #1f4d3a;
+  --evergreen-hover: #183f2f;
+  --evergreen-tint: #e4ede8;
+  --on-evergreen: #f5f6f3;
+  --brass: #b8893b;
+  --brass-tint: #f4ead6;
 
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
+  --danger: #a3322a;
+  --danger-tint: #f8e7e5;
 
-  /* Status Colors */
-  --status-submitted-bg: #eff6ff;
-  --status-submitted-text: #1d4ed8;
-  --status-submitted-border: #bfdbfe;
+  /* Status: strong tone for text/marks, tint for backgrounds */
+  --st-submitted: #3d5a80;
+  --st-submitted-bg: #e6ecf4;
+  --st-review: #8a5a0f;
+  --st-review-bg: #f8eedb;
+  --st-progress: #196a68;
+  --st-progress-bg: #ddefee;
+  --st-resolved: #1f4d3a;
+  --st-resolved-bg: #e4ede8;
 
-  --status-review-bg: #fffbeb;
-  --status-review-text: #b45309;
-  --status-review-border: #fde68a;
+  /* Type */
+  --font-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-body: "Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
 
-  --status-progress-bg: #ecfeff;
-  --status-progress-text: #0e7490;
-  --status-progress-border: #a5f3fc;
+  /* 1.25 scale */
+  --t-xs: 0.8rem;
+  --t-sm: 0.875rem;
+  --t-base: 1rem;
+  --t-md: 1.25rem;
+  --t-lg: 1.5625rem;
+  --t-xl: 1.953rem;
+  --t-2xl: 2.441rem;
+  --t-3xl: 3.052rem;
 
-  --status-resolved-bg: #ecfdf5;
-  --status-resolved-text: #047857;
-  --status-resolved-border: #a7f3d0;
+  /* Space (4px base) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
 
-  --danger-bg: #fef2f2;
-  --danger-text: #b91c1c;
-  --danger-border: #fecaca;
+  /* Radii by level */
+  --r-input: 12px;
+  --r-tile: 16px;
+  --r-panel: 20px;
+  --r-pill: 999px;
 
-  /* Typography */
-  --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "Cascadia Code", "Consolas", ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  /* Radii & Shadows */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-full: 9999px;
-
-  --shadow-xs: 0 1px 2px rgba(15, 39, 68, 0.05);
-  --shadow-sm: 0 2px 6px rgba(15, 39, 68, 0.06);
-  --shadow-md: 0 8px 24px rgba(15, 39, 68, 0.08);
-  --shadow-lg: 0 18px 40px rgba(10, 25, 47, 0.16);
+  --shadow-float: 0 24px 60px -20px rgba(19, 38, 28, 0.28), 0 2px 6px rgba(19, 38, 28, 0.06);
 
   /* Layout */
-  --sidebar-width: 268px;
-  --topbar-height: 70px;
-  --transition-fast: 160ms ease;
-  --transition-base: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --page-max: 1120px;
+  --measure: 68ch;
+  --nav-h: 72px;
+  --tabbar-h: 68px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-base: 280ms;
+  --dur-slow: 520ms;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #0f1a15;
+  --paper-deep: #0b140f;
+  --surface: #16241d;
+  --surface-raised: #1c2d24;
+  --ink: #e9efea;
+  --ink-soft: #cdd8d0;
+  --muted: #93a39a;
+  --faint: #6c7d73;
+  --hairline: #24372d;
+  --hairline-strong: #31483b;
+
+  --evergreen: #7fc4a2;
+  --evergreen-hover: #96d2b4;
+  --evergreen-tint: #1d3329;
+  --on-evergreen: #0f1a15;
+  --brass: #d9b36a;
+  --brass-tint: #2e2717;
+
+  --danger: #ef9a92;
+  --danger-tint: #3a1f1c;
+
+  --st-submitted: #a9bfdc;
+  --st-submitted-bg: #1d2a3a;
+  --st-review: #e3be7a;
+  --st-review-bg: #342915;
+  --st-progress: #84cfcb;
+  --st-progress-bg: #15302f;
+  --st-resolved: #8fd0ae;
+  --st-resolved-bg: #1a3326;
+
+  --shadow-float: 0 24px 60px -16px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
 }
