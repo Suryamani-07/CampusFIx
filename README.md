@@ -79,7 +79,8 @@ Then open `http://localhost:8080` in your browser.
 
 ---
 
-## Alignment Note (PPT vs. Prototype Implementation)
+## Alignment Note (Prototype Implementation)
 
 - **Storage Layer:** The project presentation proposed Firebase Firestore as a future/cloud database option while confirming the final stack with faculty. For this local college prototype, **LocalStorage** is used so the entire MVP runs offline with zero external API keys or paid services, while keeping the same shared data model between Student and Staff views.
-- **Team Members (3rd Semester):** Krishnangshu Bhowmik (026), Sanyam Deeptmurty (047), Shishir Verma (049), Suryamani (054).
+- **Team Members (3rd Semester):** Prashanth manjunath chinagi , Sanyam Deeptmurty, Suryamani , Krishnangshu Bhowmik.
+
